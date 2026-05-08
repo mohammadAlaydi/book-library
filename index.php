@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-// books array
+// array
 $books = [
     ["id" => 1, "title" => "The Great Gatsby", "author" => "F. Scott Fitzgerald", "genre" => "Fiction", "year" => 1925, "pages" => 180],
     ["id" => 2, "title" => "A Brief History of Time", "author" => "Stephen Hawking", "genre" => "Science", "year" => 1988, "pages" => 212],
@@ -14,10 +14,10 @@ $successMsg = "";
 
 if (isset($_SESSION['msg'])) {
     $successMsg = $_SESSION['msg'];
-    unset($_SESSION['msg']); // remove it
+    unset($_SESSION['msg']); 
 }
 
-// delete book
+// delete
 if (isset($_GET['del'])) {
     $d = $_GET['del'];
     foreach ($books as $key => $value) {
@@ -26,7 +26,7 @@ if (isset($_GET['del'])) {
         }
     }
     
-    $books = array_values($books); // fix array keys
+    $books = array_values($books); 
     $_SESSION['msg'] = "Book is deleted";
     header("Location: index.php");
     exit();
@@ -39,7 +39,7 @@ $g = "";
 $y = "";
 $p = "";
 
-// get data for edit
+// edit
 if (isset($_GET['edit'])) {
     $edit_id = $_GET['edit'];
     foreach ($books as $b) {
@@ -53,7 +53,7 @@ if (isset($_GET['edit'])) {
     }
 }
 
-// if user clicked save
+// submit form
 if (isset($_POST['save_btn'])) {
     $t = $_POST['title'];
     $a = $_POST['author'];
@@ -61,7 +61,7 @@ if (isset($_POST['save_btn'])) {
     $y = $_POST['year'];
     $p = $_POST['pages'];
 
-    // validation
+    // check empty
     if ($t == "") {
         $msg .= "Title is required!<br>";
     } 
@@ -86,10 +86,11 @@ if (isset($_POST['save_btn'])) {
         $msg .= "Pages empty<br>";
     }
 
-    // if no errors
+    // save 
+    // echo "test";
     if ($msg == "") {
         if ($_POST['edit_id'] != "") {
-            // edit mode
+            
             foreach ($books as $key => $b) {
                 if ($b['id'] == $_POST['edit_id']) {
                     $books[$key]['title'] = $t;
@@ -101,7 +102,7 @@ if (isset($_POST['save_btn'])) {
             }
             $_SESSION['msg'] = "Book updated";
         } else {
-            // add new book
+            // add book
             $n_id = 1;
             foreach ($books as $b) {
                 if ($b['id'] >= $n_id) {

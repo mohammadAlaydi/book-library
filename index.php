@@ -1,7 +1,6 @@
 <?php
 session_start();
 
-// books data
 $books = [
     ["id" => 1, "title" => "The Great Gatsby", "author" => "F. Scott Fitzgerald", "genre" => "Fiction", "year" => 1925, "pages" => 180],
     ["id" => 2, "title" => "A Brief History of Time", "author" => "Stephen Hawking", "genre" => "Science", "year" => 1988, "pages" => 212],
@@ -9,325 +8,212 @@ $books = [
     ["id" => 4, "title" => "Clean Code", "author" => "Robert Martin", "genre" => "Technology", "year" => 2008, "pages" => 431],
 ];
 
-$genres = ["Fiction", "Non-Fiction", "Science", "History", "Biography", "Technology"];
-
 $errors = [];
-$submittedData = [];
-$editMode = false;
-$editId = null;
+$successMsg = "";
 
-// check if edit mode
-if (isset($_GET["edit_id"])) {
-    $editId = (int)$_GET["edit_id"];
-    $editMode = true;
-    foreach ($books as $b) {
-        if ($b["id"] == $editId) {
-            $submittedData = $b;
-            break;
-        }
-    }
+if (isset($_SESSION['success'])) {
+    $successMsg = $_SESSION['success'];
+    unset($_SESSION['success']);
 }
 
-// handle delete
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_id"])) {
-    $deleteId = (int)$_POST["delete_id"];
-    $books = array_values(array_filter($books, function($b) use ($deleteId) {
-        return $b["id"] != $deleteId;
-    }));
-    $_SESSION["success"] = "Book deleted successfully.";
+if (isset($_GET['delete_id'])) {
+    $del = $_GET['delete_id'];
+    foreach ($books as $k => $b) {
+        if ($b['id'] == $del) {
+            unset($books[$k]);
+        }
+    }
+    
+    $books = array_values($books);
+    $_SESSION['success'] = "Book deleted!";
     header("Location: index.php");
     exit;
 }
 
-// handle add or update
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["title"])) {
+$edit_id = "";
+$t = "";
+$a = "";
+$g = "";
+$y = "";
+$p = "";
 
-    // sanitize inputs
-    $submittedData["title"]  = htmlspecialchars(trim($_POST["title"]));
-    $submittedData["author"] = htmlspecialchars(trim($_POST["author"]));
-    $submittedData["genre"]  = htmlspecialchars(trim($_POST["genre"]));
-    $submittedData["year"]   = htmlspecialchars(trim($_POST["year"]));
-    $submittedData["pages"]  = htmlspecialchars(trim($_POST["pages"]));
-
-    // validate title
-    if ($submittedData["title"] === "") {
-        $errors["title"] = "Title is required.";
-    } elseif (strlen($submittedData["title"]) < 3 || strlen($submittedData["title"]) > 120) {
-        $errors["title"] = "Title must be between 3 and 120 characters.";
-    }
-
-    // validate author - needs at least 2 words
-    if ($submittedData["author"] === "") {
-        $errors["author"] = "Author is required.";
-    } else {
-        $words = explode(" ", $submittedData["author"]);
-        $wordCount = 0;
-        foreach ($words as $w) {
-            if ($w !== "") $wordCount++;
-        }
-        if ($wordCount < 2) {
-            $errors["author"] = "Author must have first and last name.";
+if (isset($_GET['edit_id'])) {
+    $edit_id = $_GET['edit_id'];
+    foreach ($books as $b) {
+        if ($b['id'] == $edit_id) {
+            $t = $b['title'];
+            $a = $b['author'];
+            $g = $b['genre'];
+            $y = $b['year'];
+            $p = $b['pages'];
         }
     }
+}
 
-    // validate genre
-    if ($submittedData["genre"] === "") {
-        $errors["genre"] = "Genre is required.";
-    } elseif (!in_array($submittedData["genre"], $genres)) {
-        $errors["genre"] = "Please select a valid genre.";
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $t = $_POST['title'];
+    $a = $_POST['author'];
+    $g = $_POST['genre'];
+    $y = $_POST['year'];
+    $p = $_POST['pages'];
+
+    if (empty($t)) {
+        $errors[] = "Title is required";
+    } elseif (strlen($t) < 3 || strlen($t) > 120) {
+        $errors[] = "Title should be 3-120 chars";
     }
 
-    // validate year
-    $currentYear = (int)date("Y");
-    if ($submittedData["year"] === "") {
-        $errors["year"] = "Year is required.";
-    } elseif (!ctype_digit($submittedData["year"]) || strlen($submittedData["year"]) != 4) {
-        $errors["year"] = "Year must be a 4-digit number.";
-    } elseif ((int)$submittedData["year"] < 1000 || (int)$submittedData["year"] > $currentYear) {
-        $errors["year"] = "Year must be between 1000 and $currentYear.";
+    if (empty($a)) {
+        $errors[] = "Author is required";
+    } elseif (strpos(trim($a), " ") === false) {
+        $errors[] = "Author must have 2 words";
     }
 
-    // validate pages
-    if ($submittedData["pages"] === "") {
-        $errors["pages"] = "Pages is required.";
-    } elseif (!ctype_digit($submittedData["pages"]) || (int)$submittedData["pages"] <= 0) {
-        $errors["pages"] = "Pages must be a positive number.";
+    if (empty($g)) {
+        $errors[] = "Select a genre";
     }
 
-    // if no errors
-    if (empty($errors)) {
-        if (isset($_POST["edit_id"]) && $_POST["edit_id"] !== "") {
-            // update existing book
-            $updateId = (int)$_POST["edit_id"];
-            foreach ($books as &$b) {
-                if ($b["id"] == $updateId) {
-                    $b["title"]  = $submittedData["title"];
-                    $b["author"] = $submittedData["author"];
-                    $b["genre"]  = $submittedData["genre"];
-                    $b["year"]   = (int)$submittedData["year"];
-                    $b["pages"]  = (int)$submittedData["pages"];
-                    break;
+    if (empty($y)) {
+        $errors[] = "Year is required";
+    } elseif (!is_numeric($y) || $y < 1000 || $y > 2026) {
+        $errors[] = "Invalid year";
+    }
+
+    if (empty($p)) {
+        $errors[] = "Pages is required";
+    } elseif (!is_numeric($p) || $p <= 0) {
+        $errors[] = "Invalid pages";
+    }
+
+    if (count($errors) == 0) {
+        if (!empty($_POST['edit_id'])) {
+            
+            foreach ($books as $k => $b) {
+                if ($b['id'] == $_POST['edit_id']) {
+                    $books[$k]['title'] = $t;
+                    $books[$k]['author'] = $a;
+                    $books[$k]['genre'] = $g;
+                    $books[$k]['year'] = $y;
+                    $books[$k]['pages'] = $p;
                 }
             }
-            unset($b);
-            $_SESSION["success"] = "Book updated successfully!";
+            $_SESSION['success'] = "Updated successfully";
         } else {
-            // find max id
-            $maxId = 0;
+            
+            $new_id = 1;
             foreach ($books as $b) {
-                if ($b["id"] > $maxId) {
-                    $maxId = $b["id"];
+                if ($b['id'] >= $new_id) {
+                    $new_id = $b['id'] + 1;
                 }
             }
-            $newId = $maxId + 1;
-
+            
             $books[] = [
-                "id"     => $newId,
-                "title"  => $submittedData["title"],
-                "author" => $submittedData["author"],
-                "genre"  => $submittedData["genre"],
-                "year"   => (int)$submittedData["year"],
-                "pages"  => (int)$submittedData["pages"],
+                "id" => $new_id,
+                "title" => $t,
+                "author" => $a,
+                "genre" => $g,
+                "year" => $y,
+                "pages" => $p
             ];
-            $_SESSION["success"] = "Book added successfully!";
+            $_SESSION['success'] = "Added successfully";
         }
-
-        $submittedData = [];
         header("Location: index.php");
         exit;
     }
 }
-
-$successMsg = "";
-if (isset($_SESSION["success"])) {
-    $successMsg = $_SESSION["success"];
-    unset($_SESSION["success"]);
-}
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Book Library</title>
+    <title>Book Library</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body style="background-color: #f4f4f4;">
 
-<div class="container py-4">
-    <h2 class="mb-4">📚 My Book Library</h2>
+<div class="container mt-5">
+    <h2>Book Library</h2>
 
-    <?php if ($successMsg !== ""): ?>
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <?php echo htmlspecialchars($successMsg); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <?php if ($successMsg != "") { ?>
+        <div class="alert alert-success"><?php echo $successMsg; ?></div>
+    <?php } ?>
+
+    <?php if (count($errors) > 0) { ?>
+        <div class="alert alert-danger">
+            <ul>
+                <?php foreach ($errors as $e) { echo "<li>$e</li>"; } ?>
+            </ul>
         </div>
-    <?php endif; ?>
+    <?php } ?>
 
     <div class="row">
-
-        <!-- form section -->
         <div class="col-md-4">
-            <div class="card p-3 mb-4">
-                <h5><?php echo $editMode ? "Edit Book" : "Add New Book"; ?></h5>
-
-                <?php if (!empty($errors)): ?>
-                    <div class="alert alert-danger">Please fix the errors below.</div>
-                <?php endif; ?>
-
-                <form method="POST" action="<?php echo $editMode ? "index.php?edit_id=" . $editId : "index.php"; ?>">
-                    <?php if ($editMode): ?>
-                        <input type="hidden" name="edit_id" value="<?php echo $editId; ?>">
-                    <?php endif; ?>
-
-                    <!-- title -->
+            <div class="card p-3">
+                <form method="post" action="index.php">
+                    <input type="hidden" name="edit_id" value="<?php echo $edit_id; ?>">
+                    
                     <div class="mb-3">
-                        <label class="form-label">Title</label>
-                        <input type="text" name="title"
-                            class="form-control <?php echo isset($errors['title']) ? 'is-invalid' : ''; ?>"
-                            value="<?php echo isset($submittedData['title']) ? htmlspecialchars($submittedData['title']) : ''; ?>">
-                        <?php if (isset($errors['title'])): ?>
-                            <div class="invalid-feedback"><?php echo htmlspecialchars($errors['title']); ?></div>
-                        <?php endif; ?>
+                        <label>Title</label>
+                        <input type="text" name="title" class="form-control" value="<?php echo $t; ?>">
                     </div>
-
-                    <!-- author -->
                     <div class="mb-3">
-                        <label class="form-label">Author</label>
-                        <input type="text" name="author"
-                            class="form-control <?php echo isset($errors['author']) ? 'is-invalid' : ''; ?>"
-                            value="<?php echo isset($submittedData['author']) ? htmlspecialchars($submittedData['author']) : ''; ?>">
-                        <?php if (isset($errors['author'])): ?>
-                            <div class="invalid-feedback"><?php echo htmlspecialchars($errors['author']); ?></div>
-                        <?php endif; ?>
+                        <label>Author</label>
+                        <input type="text" name="author" class="form-control" value="<?php echo $a; ?>">
                     </div>
-
-                    <!-- genre -->
                     <div class="mb-3">
-                        <label class="form-label">Genre</label>
-                        <select name="genre" class="form-control <?php echo isset($errors['genre']) ? 'is-invalid' : ''; ?>">
-                            <option value="">-- Select Genre --</option>
-                            <?php foreach ($genres as $g): ?>
-                                <option value="<?php echo htmlspecialchars($g); ?>"
-                                    <?php echo (isset($submittedData['genre']) && $submittedData['genre'] == $g) ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($g); ?>
-                                </option>
-                            <?php endforeach; ?>
+                        <label>Genre</label>
+                        <select name="genre" class="form-control">
+                            <option value="">Select...</option>
+                            <option value="Fiction" <?php if($g == "Fiction") echo "selected"; ?>>Fiction</option>
+                            <option value="Non-Fiction" <?php if($g == "Non-Fiction") echo "selected"; ?>>Non-Fiction</option>
+                            <option value="Science" <?php if($g == "Science") echo "selected"; ?>>Science</option>
+                            <option value="History" <?php if($g == "History") echo "selected"; ?>>History</option>
+                            <option value="Biography" <?php if($g == "Biography") echo "selected"; ?>>Biography</option>
+                            <option value="Technology" <?php if($g == "Technology") echo "selected"; ?>>Technology</option>
                         </select>
-                        <?php if (isset($errors['genre'])): ?>
-                            <div class="invalid-feedback"><?php echo htmlspecialchars($errors['genre']); ?></div>
-                        <?php endif; ?>
                     </div>
-
-                    <!-- year -->
                     <div class="mb-3">
-                        <label class="form-label">Year</label>
-                        <input type="text" name="year"
-                            class="form-control <?php echo isset($errors['year']) ? 'is-invalid' : ''; ?>"
-                            value="<?php echo isset($submittedData['year']) ? htmlspecialchars($submittedData['year']) : ''; ?>">
-                        <?php if (isset($errors['year'])): ?>
-                            <div class="invalid-feedback"><?php echo htmlspecialchars($errors['year']); ?></div>
-                        <?php endif; ?>
+                        <label>Year</label>
+                        <input type="text" name="year" class="form-control" value="<?php echo $y; ?>">
                     </div>
-
-                    <!-- pages -->
                     <div class="mb-3">
-                        <label class="form-label">Pages</label>
-                        <input type="text" name="pages"
-                            class="form-control <?php echo isset($errors['pages']) ? 'is-invalid' : ''; ?>"
-                            value="<?php echo isset($submittedData['pages']) ? htmlspecialchars($submittedData['pages']) : ''; ?>">
-                        <?php if (isset($errors['pages'])): ?>
-                            <div class="invalid-feedback"><?php echo htmlspecialchars($errors['pages']); ?></div>
-                        <?php endif; ?>
+                        <label>Pages</label>
+                        <input type="text" name="pages" class="form-control" value="<?php echo $p; ?>">
                     </div>
-
-                    <button type="submit" class="btn btn-primary w-100">
-                        <?php echo $editMode ? "Update Book" : "Add Book"; ?>
-                    </button>
-                    <?php if ($editMode): ?>
-                        <a href="index.php" class="btn btn-secondary w-100 mt-2">Cancel</a>
-                    <?php endif; ?>
+                    <input type="submit" value="Save" class="btn btn-primary">
+                    <a href="index.php" class="btn btn-secondary">Cancel</a>
                 </form>
             </div>
         </div>
 
-        <!-- table section -->
         <div class="col-md-8">
-            <table class="table table-striped table-hover table-bordered">
-                <thead class="table-dark">
-                    <tr>
-                        <th>#</th>
-                        <th>Title</th>
-                        <th>Author</th>
-                        <th>Genre</th>
-                        <th>Year</th>
-                        <th>Pages</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($books as $book): ?>
-                    <tr>
-                        <td><?php echo htmlspecialchars($book['id']); ?></td>
-                        <td><?php echo htmlspecialchars($book['title']); ?></td>
-                        <td><?php echo htmlspecialchars($book['author']); ?></td>
-                        <td><?php echo htmlspecialchars($book['genre']); ?></td>
-                        <td><?php echo htmlspecialchars($book['year']); ?></td>
-                        <td><?php echo htmlspecialchars($book['pages']); ?></td>
-                        <td>
-                            <a href="index.php?edit_id=<?php echo $book['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
-                            <!-- delete button opens modal -->
-                            <button type="button" class="btn btn-sm btn-danger"
-                                data-bs-toggle="modal"
-                                data-bs-target="#deleteModal"
-                                data-id="<?php echo $book['id']; ?>"
-                                data-title="<?php echo htmlspecialchars($book['title']); ?>">
-                                Delete
-                            </button>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
+            <table class="table table-bordered bg-white">
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Genre</th>
+                    <th>Year</th>
+                    <th>Pages</th>
+                    <th>Action</th>
+                </tr>
+                <?php foreach ($books as $book) { ?>
+                <tr>
+                    <td><?php echo $book['id']; ?></td>
+                    <td><?php echo $book['title']; ?></td>
+                    <td><?php echo $book['author']; ?></td>
+                    <td><?php echo $book['genre']; ?></td>
+                    <td><?php echo $book['year']; ?></td>
+                    <td><?php echo $book['pages']; ?></td>
+                    <td>
+                        <a href="index.php?edit_id=<?php echo $book['id']; ?>" class="btn btn-warning btn-sm">Edit</a>
+                        <a href="index.php?delete_id=<?php echo $book['id']; ?>" onclick="return confirm('Are you sure?')" class="btn btn-danger btn-sm">Delete</a>
+                    </td>
+                </tr>
+                <?php } ?>
             </table>
         </div>
-
     </div>
 </div>
-
-<!-- delete confirmation modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Confirm Delete</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                Are you sure you want to delete "<span id="bookTitle"></span>"?
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form method="POST" action="index.php">
-                    <input type="hidden" name="delete_id" id="deleteBookId">
-                    <button type="submit" class="btn btn-danger">Yes, Delete</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-    // pass book id and title to the modal
-    const deleteModal = document.getElementById("deleteModal");
-    deleteModal.addEventListener("show.bs.modal", function(event) {
-        const btn = event.relatedTarget;
-        const id = btn.getAttribute("data-id");
-        const title = btn.getAttribute("data-title");
-        document.getElementById("deleteBookId").value = id;
-        document.getElementById("bookTitle").textContent = title;
-    });
-</script>
 
 </body>
 </html>
